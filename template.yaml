@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Speech-to-Text Lambda with API Gateway for voice transcription
+
+Globals:
+  Function:
+    Timeout: 90
+    MemorySize: 128
+
+Resources:
+  SpeechToTextFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: lambda_function.lambda_handler
+      Runtime: python3.12
+      CodeUri: .
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: arn:aws:s3:::dec-chatbot-voice-043309328117-ca-central-1/*
+            - Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
+                - transcribe:DeleteTranscriptionJob
+              Resource: "*"
+      Events:
+        SttApi:
+          Type: HttpApi
+          Properties:
+            Path: /stt
+            Method: POST
+            ApiId: !Ref SttHttpApi
+
+  SttHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: "$default"
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+
+Outputs:
+  SttEndpoint:
+    Description: API Gateway endpoint URL for the STT function
+    Value: !Sub "https://${SttHttpApi}.execute-api.${AWS::Region}.amazonaws.com/stt"
